@@ -2,11 +2,12 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 
 const A = '/assets/'
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? (
-  import.meta.env.PROD
+const configuredApiBase = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, '')
+const API_BASE_URL = configuredApiBase
+  ? configuredApiBase.endsWith('/api/v1') ? configuredApiBase : `${configuredApiBase}/api/v1`
+  : import.meta.env.PROD
     ? 'https://agroloop-backend-duqe.onrender.com/api/v1'
     : '/api/v1'
-)
 type ThemePreference = 'system' | 'light' | 'dark'
 const THEME_STORAGE_KEY = 'agroloop-theme'
 const ThemeContext = createContext<{ theme: ThemePreference; setTheme: (theme: ThemePreference) => void }>({
