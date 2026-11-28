@@ -231,6 +231,101 @@ function InvestorPage() {
   return <><Hero page="investors" title={<>Building Africa’s<br />Industrial Backbone For<br />Biological Raw Materials</>} description="Agroloop Is Building Industrial Biological Production Infrastructure That Addresses Import Substitution, Creates Employment, And Demonstrates Africa’s Capability To Produce High-Value Materials For Global Markets." image="investors-hero.webp" action="Get Started" actionHref="#investment-info" /><Intro eyebrow="Investment Thesis" title={<>Industrial-Grade: Financing<br />the New Backbone of<br />Global Supply Chains.</>} text="African manufacturers across food, pharmaceutical, cosmetic, and industrial sectors rely heavily on imported biological raw materials. Agroloop is building the production infrastructure to supply these materials locally, reducing foreign exchange pressure and establishing scalable platforms for export." /><section className="investor-cards section-wrap">{[['icon-market.webp','Market Opportunity','Billions spent annually on imported starches, extracts, proteins, and bio-chemicals that can be produced locally with controlled systems.'],['icon-bioinputs.webp','Import Substitution','Addressing foreign exchange constraints by providing reliable local alternatives to imported industrial inputs.'],['icon-scalable-platform.svg','Scalable Platform','Proven production systems that can be replicated across crop types, geographies, and biological production categories.']].map(([icon,title,text])=><article className="action-card" key={title}><img src={`${A}${icon}`} alt="" /><h3>{title}</h3><p>{text}</p></article>)}</section><div className="investor-transition-mark section-wrap"><img src={`${A}investor-seedling.png`} alt="" /></div><StrategyPanel /><section className="metrics-section section-wrap"><h2>Key Metrics &amp; Milestones</h2><div className="metrics-grid">{[['4','Production Categories'],['10+','Industrial Offtakers'],['50+','Out-Grower Farmers'],['Year-round','Production Capability']].map(([value,label])=><article key={label}><strong>{value}</strong><span>{label}</span></article>)}</div></section><section className="capital-section section-wrap"><div><h2>Use of Capital</h2><p>Capital will be deployed to scale proven production systems, expand processing capabilities, and develop market infrastructure.</p>{[['Production Infrastructure','40%'],['Processing & Equipment','25%'],['Supply Chain & Logistics','20%'],['Working Capital','15%']].map(([name,percent])=><div className="capital-row" key={name}><div><span>{name}</span><strong>{percent}</strong></div><i><b style={{width:percent}} /></i></div>)}</div><article className="highlights"><h3>Investment Highlights</h3><ul><li><b>Proven Production Model</b><span>Operating facilities with established offtake relationships</span></li><li><b>Clear Path to Scale</b><span>Replicable systems across crop types and geographies</span></li><li><b>Import Substitution Focus</b><span>Addressing significant market need with FX benefits</span></li><li><b>Experienced Team</b><span>Agriculture, processing, and industrial supply expertise</span></li><li><b>Social Impact</b><span>Employment creation and out-grower farmer integration</span></li></ul></article></section><section className="investment-info section-wrap" id="investment-info"><img src={`${A}icon-quote.svg`} alt="" /><h2>Investment Information Memorandum</h2><p>Download the complete investment deck including financial projections, market analysis, technical details, and terms.</p><ArrowLink href="mailto:info@agroloopfarms.com" light>Download Investor Pack</ArrowLink><small>Investment documents are provided under confidentiality and for qualified investors only.</small></section></>
 }
 function Footer() { return <footer className="site-footer"><div className="footer-top"><div className="footer-brand"><Mark /><p>Industrial biological production systems</p></div><div><h3>Products</h3><a href="/#products">Industrial Feedstocks</a><a href="/#products">Bio-Chemical Inputs</a><a href="/#products">Bio-Extracts &amp; Actives</a><a href="/#products">Protein &amp; Biomass Systems</a></div><div><h3>Partners</h3><a href="/buyers">Industrial Buyers</a><a href="/buyers#quote">Out-Growers</a><a href="/investors">Investors</a><a href="/#about">Production Systems</a></div><div><h3>Contact</h3><a href="mailto:info@agroloopfarms.com">✉ info@agroloopfarms.com</a></div></div><div className="copyright">© 2026 Agroloop. All rights reserved.</div></footer> }
+
+type ChatEntry = { role: 'user' | 'assistant'; content: string; isError?: boolean }
+
+function SupportChat() {
+  const [open, setOpen] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [messages, setMessages] = useState<ChatEntry[]>([
+    { role: 'assistant', content: 'Hi, I’m Agroloop’s support assistant. What can I help you with?' },
+  ])
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const launcherRef = useRef<HTMLButtonElement>(null)
+  const messagesRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (open) inputRef.current?.focus()
+  }, [open])
+
+  useEffect(() => {
+    if (open && messagesRef.current) messagesRef.current.scrollTop = messagesRef.current.scrollHeight
+  }, [messages, open, sending])
+
+  useEffect(() => {
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && open) {
+        setOpen(false)
+        launcherRef.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => document.removeEventListener('keydown', closeOnEscape)
+  }, [open])
+
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const content = draft.trim()
+    if (!content || sending) return
+
+    const conversation = [...messages, { role: 'user' as const, content }]
+    setMessages(conversation)
+    setDraft('')
+    setSending(true)
+    try {
+      const response = await fetch(`${API_BASE_URL}/support/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          messages: conversation.filter(message => !message.isError).slice(-8).map(({ role, content: text }) => ({ role, content: text })),
+        }),
+      })
+      const payload = await response.json().catch(() => null) as { reply?: string; detail?: string } | null
+      if (!response.ok || !payload?.reply) {
+        if (response.status === 429) throw new Error('You’ve sent several messages in a short time. Please wait a moment and try again.')
+        if (response.status === 503) throw new Error('Live chat is not available yet. Please email info@agroloopfarms.com and we’ll be happy to help.')
+        throw new Error('I couldn’t reach support just now. Please try again or email info@agroloopfarms.com.')
+      }
+      setMessages(current => [...current, { role: 'assistant', content: payload.reply! }])
+    } catch (error) {
+      const text = error instanceof Error ? error.message : 'Please try again or email info@agroloopfarms.com.'
+      setMessages(current => [...current, { role: 'assistant', content: text, isError: true }])
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return <>
+    {open && <section id="support-chat-panel" className="support-chat-panel" role="dialog" aria-label="Agroloop support chat">
+      <header className="support-chat-header">
+        <span className="support-chat-avatar" aria-hidden="true"><img src={`${A}agroloop-mark.png`} alt="" /></span>
+        <div><strong>Agroloop Support</strong><small><i /> AI assistant</small></div>
+        <button className="support-chat-close" type="button" onClick={() => { setOpen(false); launcherRef.current?.focus() }} aria-label="Close support chat">×</button>
+      </header>
+      <div className="support-chat-messages" ref={messagesRef} aria-live="polite" aria-relevant="additions text">
+        <p className="support-chat-date">Ask us anything about Agroloop</p>
+        {messages.map((message, index) => <div className={`support-message ${message.role}${message.isError ? ' is-error' : ''}`} key={`${index}-${message.role}`}>
+          {message.content}
+        </div>)}
+        {sending && <div className="support-message assistant support-typing" aria-label="Assistant is typing"><i /><i /><i /></div>}
+      </div>
+      <p className="support-chat-notice">AI responses may be inaccurate. Messages are sent to our AI provider; please don’t share sensitive information.</p>
+      <form className="support-chat-form" onSubmit={sendMessage}>
+        <label className="sr-only" htmlFor="support-chat-input">Your message</label>
+        <textarea ref={inputRef} id="support-chat-input" rows={1} maxLength={1500} placeholder="Write a message…" value={draft} onChange={event => setDraft(event.target.value)} disabled={sending} />
+        <button type="submit" disabled={sending || !draft.trim()} aria-label="Send message">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-7-8-1Zm8 1 8-9" /></svg>
+        </button>
+      </form>
+    </section>}
+    <button ref={launcherRef} className={`support-chat-launcher${open ? ' is-open' : ''}`} type="button" aria-expanded={open} aria-controls="support-chat-panel" onClick={() => setOpen(value => !value)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-5.2A7.5 7.5 0 1 1 20 11.5Z" /><path d="M8 11h.01M12 11h.01M16 11h.01" /></svg>
+      <span>{open ? 'Close chat' : 'Need help?'}</span>
+    </button>
+  </>
+}
+
 export default function App() {
   const [theme, setTheme] = useState<ThemePreference>(readThemePreference)
   const path = window.location.pathname.toLowerCase().replace(/\/$/, '') || '/'
@@ -307,7 +402,7 @@ export default function App() {
       document.documentElement.classList.remove('motion-enabled')
     }
   }, [page])
-  return <ThemeContext.Provider value={{ theme, setTheme }}><main>{page === 'buyers' ? <BuyerPage /> : page === 'investors' ? <InvestorPage /> : <HomePage />}</main><Footer /></ThemeContext.Provider>
+  return <ThemeContext.Provider value={{ theme, setTheme }}><main>{page === 'buyers' ? <BuyerPage /> : page === 'investors' ? <InvestorPage /> : <HomePage />}</main><Footer /><SupportChat /></ThemeContext.Provider>
 }
 
 
